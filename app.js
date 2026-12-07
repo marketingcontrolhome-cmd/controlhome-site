@@ -6,8 +6,9 @@
   var EN = /^en/i.test(document.documentElement.lang);
   var BASE = EN ? '../' : '';
   var T = function (pt, en) { return EN ? en : pt; };
-  /* Chave do Web3Forms (web3forms.com). Os pedidos dos formulários chegam ao email associado a esta chave. */
-  var WEB3FORMS_KEY = '';
+  /* Endereço da folha de leads (Google Apps Script, termina em /exec). Cada pedido dos formulários
+     fica numa linha da folha "Leads Control Home" e é enviado por email. */
+  var LEADS_URL = 'https://script.google.com/macros/s/AKfycbxlY7T4YXmmRaZx_PeUB-PRTWhrOrhtHvj9pBurSrGsqK9zolIDIumyvaJvtPLIz-Ec/exec';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
@@ -339,8 +340,8 @@
     window.addEventListener('hashchange', mostrar);
   }
 
-  /* Formulários: com WEB3FORMS_KEY preenchida, os pedidos seguem pelo Web3Forms (funciona em qualquer alojamento);
-     sem chave, usam o Netlify Forms. Na pré-visualização mostram só a confirmação. */
+  /* Formulários: com LEADS_URL preenchido, os pedidos vão para a folha de leads no Google.
+     Na pré-visualização mostram só a confirmação. */
   $$('form[data-netlify]').forEach(function (f) {
     f.setAttribute('novalidate', '');
     f.addEventListener('submit', function (e) {
@@ -360,18 +361,13 @@
       if (preview) { fim(T('Pré-visualização: no site publicado, este pedido chega por email à Control Home.', 'Preview: on the live site, this request is emailed to Control Home.')); return; }
       var btn = $('button[type="submit"]', f); if (btn) { btn.disabled = true; btn.textContent = T('A enviar…', 'Sending…'); }
       var envio;
-      if (WEB3FORMS_KEY) {
-        var fd = new FormData(f), dados = {};
-        fd.forEach(function (v, k) { if (k !== 'form-name' && k !== 'bot-field') dados[k] = v; });
-        var nomeF = f.getAttribute('name');
-        var ASSUNTOS = { 'pedido-visita': 'Pedido de visita', avaliacao: 'Pedido de avaliação', contacto: 'Nova mensagem' };
-        dados.access_key = WEB3FORMS_KEY;
-        dados.subject = (ASSUNTOS[nomeF] || 'Novo pedido') + (dados.referencia ? ' · ' + dados.referencia : '') + ' — site Control Home';
-        dados.from_name = 'Site Control Home';
-        if (dados.email) dados.replyto = dados.email;
-        dados.botcheck = fd.get('bot-field') ? true : '';
-        envio = fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(dados) })
-          .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.success) throw new Error(j.message || r.status); }); });
+      if (LEADS_URL) {
+        var fd = new FormData(f), dados = { formulario: f.getAttribute('name') };
+        fd.forEach(function (v, k) { if (k !== 'form-name') dados[k] = v; });
+        /* text/plain evita o pedido de autorização prévia (CORS) do Google Apps Script */
+        envio = fetch(LEADS_URL, { method: 'POST', body: JSON.stringify(dados) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (!j.ok) throw new Error(j.erro || 'erro'); });
       } else {
         envio = fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() })
           .then(function (r) { if (!r.ok) throw new Error(r.status); });
