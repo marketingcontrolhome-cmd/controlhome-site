@@ -312,11 +312,30 @@
           foto.src = b.getAttribute('data-src');
           $$('button', mini).forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
           $('#contador').textContent = (k + 1) + ' / ' + i.fotos.length;
+          try { b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } catch (e) {}
         });
       });
+      /* Deslizar o dedo na foto principal muda de foto (telemóvel) */
+      var fp = $('.foto-principal');
+      if (fp && !fp.getAttribute('data-swipe')) {
+        fp.setAttribute('data-swipe', '1');
+        var x0 = null, y0 = null;
+        fp.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+        fp.addEventListener('touchend', function (e) {
+          if (x0 === null) return;
+          var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+          if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+          var bs = $$('#miniaturas button'), atual = bs.findIndex(function (o) { return o.getAttribute('aria-pressed') === 'true'; });
+          if (!bs.length) return;
+          var prox = (Math.max(atual, 0) + (dx < 0 ? 1 : -1) + bs.length) % bs.length;
+          bs[prox].click();
+        }, { passive: true });
+      }
       var desc = i.ref + ' (' + tt + ', ' + i.zona + ')';
       var msg = $('#c-msg'); if (msg) msg.value = T('Olá, gostaria de agendar uma visita ao imóvel ', 'Hello, I would like to book a viewing of property ') + desc + '.';
       var refInput = $('#c-ref'); if (refInput) refInput.value = i.ref + ' · ' + tt + ' · ' + preco(i) + (fechado(i) ? ' (' + selo(i).toLowerCase() + ')' : '');
+      var fVisita = $('form[name="pedido-visita"]');
+      if (fVisita) { fVisita.setAttribute('data-tipo', i.tipo || ''); fVisita.setAttribute('data-tipologia', i.tipologia || ''); fVisita.setAttribute('data-area', i.area || ''); fVisita.setAttribute('data-local', [i.zona, i.cidade].filter(Boolean).join(', ')); }
       $$('[data-whatsapp-ficha]').forEach(function (a) {
         a.href = 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(T('Olá, tenho interesse no imóvel ', 'Hello, I am interested in property ') + desc + '.');
       });
@@ -388,6 +407,9 @@
       if (LEADS_URL) {
         var fd = new FormData(f), dados = { formulario: f.getAttribute('name'), origem: ORIGEM, pagina: document.title.replace(/ · Control Home$/, '') + ' (' + location.pathname + (location.hash || '') + ')' };
         fd.forEach(function (v, k) { if (k !== 'form-name') dados[k] = v; });
+        /* Pedido de visita: junta os dados do imóvel (tipo, tipologia, área, localização) */
+        ['tipo', 'tipologia', 'area'].forEach(function (k) { var v = f.getAttribute('data-' + k); if (v && !dados[k]) dados[k] = v; });
+        if (f.getAttribute('data-local') && !dados.localizacao) dados.localizacao = f.getAttribute('data-local');
         /* text/plain evita o pedido de autorização prévia (CORS) do Google Apps Script */
         envio = fetch(LEADS_URL, { method: 'POST', body: JSON.stringify(dados) })
           .then(function (r) { return r.json(); })
