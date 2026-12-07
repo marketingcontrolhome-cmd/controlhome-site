@@ -292,7 +292,7 @@
       });
       var desc = i.ref + ' (' + tt + ', ' + i.zona + ')';
       var msg = $('#c-msg'); if (msg) msg.value = T('Olá, gostaria de agendar uma visita ao imóvel ', 'Hello, I would like to book a viewing of property ') + desc + '.';
-      var refInput = $('#c-ref'); if (refInput) refInput.value = i.ref;
+      var refInput = $('#c-ref'); if (refInput) refInput.value = i.ref + ' · ' + tt + ' · ' + preco(i) + (fechado(i) ? ' (' + selo(i).toLowerCase() + ')' : '');
       $$('[data-whatsapp-ficha]').forEach(function (a) {
         a.href = 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(T('Olá, tenho interesse no imóvel ', 'Hello, I am interested in property ') + desc + '.');
       });
