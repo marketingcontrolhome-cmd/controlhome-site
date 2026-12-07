@@ -9,6 +9,30 @@
   /* Endereço da folha de leads (Google Apps Script, termina em /exec). Cada pedido dos formulários
      fica numa linha da folha "Leads Control Home" e é enviado por email. */
   var LEADS_URL = 'https://script.google.com/macros/s/AKfycbxlY7T4YXmmRaZx_PeUB-PRTWhrOrhtHvj9pBurSrGsqK9zolIDIumyvaJvtPLIz-Ec/exec';
+
+  /* Origem da visita (de onde veio a pessoa): guardada na primeira página da visita e enviada com os formulários. */
+  function origemVisita() {
+    var q = new URLSearchParams(location.search), o = '';
+    if (q.get('utm_source')) {
+      o = q.get('utm_source') + (q.get('utm_medium') ? ' / ' + q.get('utm_medium') : '') + (q.get('utm_campaign') ? ' / campanha: ' + q.get('utm_campaign') : '');
+    } else if (q.get('gclid')) { o = 'Google Ads';
+    } else if (q.get('fbclid')) { o = 'Facebook/Instagram';
+    } else if (document.referrer) {
+      var h = '';
+      try { h = new URL(document.referrer).hostname.replace(/^www\./, ''); } catch (e) {}
+      if (h && h !== location.hostname.replace(/^www\./, '')) {
+        o = /google\./.test(h) ? 'Google (pesquisa)' : /instagram/.test(h) ? 'Instagram' : /facebook|fb\.me/.test(h) ? 'Facebook'
+          : /bing\./.test(h) ? 'Bing (pesquisa)' : /linkedin|lnkd/.test(h) ? 'LinkedIn' : /idealista/.test(h) ? 'Idealista'
+          : /imovirtual/.test(h) ? 'Imovirtual' : /whatsapp|wa\.me/.test(h) ? 'WhatsApp' : h;
+      }
+    }
+    return o;
+  }
+  var ORIGEM = '';
+  try {
+    ORIGEM = sessionStorage.getItem('ch-origem') || '';
+    if (!ORIGEM) { ORIGEM = origemVisita() || 'Direto (escreveu o endereço, favorito ou link sem origem)'; sessionStorage.setItem('ch-origem', ORIGEM); }
+  } catch (e) { ORIGEM = origemVisita() || 'Direto'; }
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
@@ -362,7 +386,7 @@
       var btn = $('button[type="submit"]', f); if (btn) { btn.disabled = true; btn.textContent = T('A enviar…', 'Sending…'); }
       var envio;
       if (LEADS_URL) {
-        var fd = new FormData(f), dados = { formulario: f.getAttribute('name') };
+        var fd = new FormData(f), dados = { formulario: f.getAttribute('name'), origem: ORIGEM, pagina: document.title.replace(/ · Control Home$/, '') + ' (' + location.pathname + (location.hash || '') + ')' };
         fd.forEach(function (v, k) { if (k !== 'form-name') dados[k] = v; });
         /* text/plain evita o pedido de autorização prévia (CORS) do Google Apps Script */
         envio = fetch(LEADS_URL, { method: 'POST', body: JSON.stringify(dados) })
