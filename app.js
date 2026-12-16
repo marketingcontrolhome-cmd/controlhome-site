@@ -133,9 +133,12 @@
     mn.addEventListener('click', function (e) { if (e.target.closest('a')) { mn.classList.remove('aberto'); mb.setAttribute('aria-expanded', 'false'); } });
   }
 
-  /* WhatsApp */
+  /* WhatsApp: botão flutuante com a mesma mensagem em todo o site */
+  var MSG_WA = T('Olá, vim pelo site da Control Home. Gostava de ajuda para comprar, vender ou arrendar um imóvel.',
+                 'Hello, I found Control Home through your website. I would like help buying, selling or renting a property.');
+  function linkWA(texto) { return 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(texto); }
   $$('[data-whatsapp]').forEach(function (a) {
-    a.href = 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(a.getAttribute('data-whatsapp'));
+    a.href = linkWA(MSG_WA);
     a.target = '_blank'; a.rel = 'noopener';
   });
 
@@ -336,9 +339,11 @@
       var refInput = $('#c-ref'); if (refInput) refInput.value = i.ref + ' · ' + tt + ' · ' + preco(i) + (fechado(i) ? ' (' + selo(i).toLowerCase() + ')' : '');
       var fVisita = $('form[name="pedido-visita"]');
       if (fVisita) { fVisita.setAttribute('data-tipo', i.tipo || ''); fVisita.setAttribute('data-tipologia', i.tipologia || ''); fVisita.setAttribute('data-area', i.area || ''); fVisita.setAttribute('data-local', [i.zona, i.cidade].filter(Boolean).join(', ')); }
-      $$('[data-whatsapp-ficha]').forEach(function (a) {
-        a.href = 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(T('Olá, tenho interesse no imóvel ', 'Hello, I am interested in property ') + desc + '.');
-      });
+      var descWA = i.ref + ' – ' + tt + ', ' + i.zona;
+      var msgImovel = fechado(i)
+        ? T('Olá, vi no site o imóvel ', 'Hello, I saw property ') + descWA + T(', que já foi vendido. Têm imóveis semelhantes disponíveis?', ' on your website, which has already been sold. Do you have similar properties available?')
+        : T('Olá, tenho interesse no imóvel ', 'Hello, I am interested in property ') + descWA + ' (' + preco(i) + T('). Gostava de saber mais e, se possível, marcar uma visita.', '). I would like to know more and, if possible, book a viewing.');
+      $$('[data-whatsapp-ficha]').forEach(function (a) { a.href = linkWA(msgImovel); });
       /* Planta, documentos, parceria e estado (vendido) */
       var extra = $('#ficha-extra');
       if (!extra) {
