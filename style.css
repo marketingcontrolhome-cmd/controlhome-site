@@ -1,3 +1,9 @@
+/* Fontes alojadas no próprio site (sem pedidos ao Google) */
+@font-face{font-family:"Sora";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/sora-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Sora";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/sora-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Sora";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/sora-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
 /* ControlHome — site. Light brand world by choice: névoa ground, carvão text, cobalto for actions only. */
 :root{
   --nevoa:#F5F6F8; --branco:#FFFFFF; --carvao:#1B1E24; --cobalto:#2A4FB8; --cobalto-claro:#EEF2FC;

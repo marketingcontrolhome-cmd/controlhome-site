@@ -152,5 +152,5 @@ window.IMOVEIS = [
 
 /* Dados de contacto usados no botão de WhatsApp (só números, com indicativo 351). */
 window.CONTROLHOME = {
-  whatsapp: "351910352959"
+  whatsapp: "351919054240"
 };
