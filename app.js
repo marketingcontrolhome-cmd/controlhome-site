@@ -388,21 +388,40 @@
     window.addEventListener('hashchange', mostrar);
   }
 
+
+  function emailValido(v) { return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i.test(String(v).trim()); }
+  function telefoneValido(v) {
+    var d = String(v).replace(/[\s().\-\/]/g, '');
+    if (/^(\+351|00351)?[239]\d{8}$/.test(d)) return !/^(\+351|00351)?(\d)\2{8}$/.test(d);   /* PT, recusa 999999999 */
+    return /^(\+|00)(?!351)[1-9]\d{7,14}$/.test(d);                                              /* internacional */
+  }
   /* Formulários: com LEADS_URL preenchido, os pedidos vão para a folha de leads no Google.
      Na pré-visualização mostram só a confirmação. */
   $$('form[data-netlify]').forEach(function (f) {
     f.setAttribute('novalidate', '');
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var erro = $('.erro', f), ok = true;
+      var erro = $('.erro', f), ok = true, motivo = '';
+      if (erro && !erro.getAttribute('data-txt')) erro.setAttribute('data-txt', erro.textContent);
       $$('[required]', f).forEach(function (c) {
         var v = c.type === 'checkbox' ? c.checked : String(c.value).trim() !== '';
-        if (c.type === 'email' && v) v = /\S+@\S+\.\S+/.test(c.value);
         c.setAttribute('aria-invalid', String(!v));
         if (!v) ok = false;
       });
-      if (erro) erro.hidden = ok;
-      if (!ok) return;
+      /* Email: formato nome@dominio.pt */
+      var em = $('input[type="email"]', f);
+      if (em && em.value.trim() && !emailValido(em.value)) {
+        ok = false; em.setAttribute('aria-invalid', 'true');
+        motivo = motivo || T('Indique um email válido (por exemplo, nome@exemplo.pt).', 'Please enter a valid email (e.g. name@example.com).');
+      }
+      /* Telefone: 9 dígitos portugueses (começados por 2, 3 ou 9) ou número internacional com indicativo */
+      var tel = $('input[type="tel"]', f);
+      if (tel && tel.value.trim() && !telefoneValido(tel.value)) {
+        ok = false; tel.setAttribute('aria-invalid', 'true');
+        motivo = motivo || T('Indique um telefone válido: 9 dígitos (ex.: 912 345 678) ou com indicativo (ex.: +44 20 1234 5678).', 'Please enter a valid phone number: 9 digits (e.g. 912 345 678) or with country code (e.g. +44 20 1234 5678).');
+      }
+      if (erro) { erro.textContent = motivo || erro.getAttribute('data-txt'); erro.hidden = ok; }
+      if (!ok) { var inv = $('[aria-invalid="true"]', f); if (inv) inv.focus(); return; }
       var conf = document.getElementById(f.getAttribute('data-confirmacao'));
       var fim = function (txt) { f.hidden = true; if (conf) { conf.hidden = false; if (txt) $('span', conf).textContent = txt; conf.focus(); } };
       var preview = /claude\.(ai|com)$|claudeusercontent/.test(location.hostname) || location.protocol === 'file:';
