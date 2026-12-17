@@ -390,6 +390,31 @@
 
 
   function emailValido(v) { return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i.test(String(v).trim()); }
+  /* Emails descartáveis/temporários e domínios de exemplo: recusados (a mesma lista está no Apps Script) */
+  var EMAIL_DESCARTAVEIS = ['mailinator.com','yopmail.com','yopmail.fr','yopmail.net','10minutemail.com','10minutemail.net','guerrillamail.com','guerrillamail.net','guerrillamail.org','guerrillamailblock.com','sharklasers.com','grr.la','temp-mail.org','temp-mail.io','tempmail.com','tempmailo.com','tempmail.net','tmpmail.org','tempail.com','tempr.email','trashmail.com','trashmail.de','getnada.com','nada.email','dispostable.com','maildrop.cc','mintemail.com','mohmal.com','throwawaymail.com','fakeinbox.com','emailondeck.com','mailnesia.com','mytemp.email','burnermail.io','spamgourmet.com','moakt.com','mail.tm','emailfake.com','crazymailing.com','inboxkitten.com','mailcatch.com','mailpoof.com','getairmail.com','discard.email','1secmail.com','1secmail.net','spam4.me','example.com','example.org','example.net','example.pt','teste.pt','teste.com','test.com'];
+  /* Fornecedores de email mais usados: servem para sugerir correções de escrita (gmial.com → gmail.com) */
+  var EMAIL_COMUNS = ['gmail.com','hotmail.com','outlook.com','outlook.pt','live.com','live.com.pt','msn.com','sapo.pt','yahoo.com','yahoo.com.br','icloud.com','me.com','mac.com','gmx.com','gmx.net','protonmail.com','proton.me','aol.com','mail.com','netcabo.pt','clix.pt','iol.pt','aeiou.pt','mail.telepac.pt','vodafone.pt','meo.pt','nos.pt','hotmail.fr','hotmail.co.uk','googlemail.com'];
+  function distancia(a, b) {
+    var m = [], i, j;
+    for (i = 0; i <= a.length; i++) { m[i] = [i]; }
+    for (j = 0; j <= b.length; j++) { m[0][j] = j; }
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++)
+      m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return m[a.length][b.length];
+  }
+  function dominioDe(v) { return String(v).trim().toLowerCase().split('@').pop(); }
+  function emailDescartavel(v) { return EMAIL_DESCARTAVEIS.indexOf(dominioDe(v)) !== -1; }
+  /* Devolve o email corrigido se o domínio parecer um erro de escrita de um fornecedor conhecido */
+  function sugestaoEmail(v) {
+    var t = String(v).trim(), dom = dominioDe(t), local = t.slice(0, t.lastIndexOf('@'));
+    if (!dom || EMAIL_COMUNS.indexOf(dom) !== -1) return '';
+    var melhor = '', menor = 99;
+    EMAIL_COMUNS.forEach(function (c) { var d = distancia(dom, c); if (d < menor) { menor = d; melhor = c; } });
+    if (menor <= (dom.length > 6 ? 2 : 1)) return local + '@' + melhor;
+    var base = dom.split('.')[0];               /* gmail.pt, gmail.co → gmail.com */
+    if (base === 'gmail' || base === 'googlemail' || base === 'icloud') return local + '@' + base + '.com';
+    return '';
+  }
   function telefoneValido(v) {
     var d = String(v).replace(/[\s().\-\/]/g, '');
     if (/^(\+351|00351)?[239]\d{8}$/.test(d)) return !/^(\+351|00351)?(\d)\2{8}$/.test(d);   /* PT, recusa 999999999 */
@@ -410,9 +435,20 @@
       });
       /* Email: formato nome@dominio.pt */
       var em = $('input[type="email"]', f);
+      var sugestao = '';
       if (em && em.value.trim() && !emailValido(em.value)) {
         ok = false; em.setAttribute('aria-invalid', 'true');
         motivo = motivo || T('Indique um email válido (por exemplo, nome@exemplo.pt).', 'Please enter a valid email (e.g. name@example.com).');
+      } else if (em && em.value.trim() && emailDescartavel(em.value)) {
+        ok = false; em.setAttribute('aria-invalid', 'true');
+        motivo = motivo || T('Não aceitamos emails temporários ou de exemplo. Indique o seu email habitual.', 'Temporary or example email addresses are not accepted. Please use your usual email.');
+      } else if (em && em.value.trim() && f._emailConfirmado !== em.value.trim()) {
+        /* Possível erro de escrita (ex.: gmial.com): pergunta uma vez; se a pessoa enviar de novo igual, aceita */
+        sugestao = sugestaoEmail(em.value);
+        if (sugestao) {
+          ok = false; em.setAttribute('aria-invalid', 'true'); f._emailConfirmado = em.value.trim();
+          motivo = motivo || T('Queria dizer ' + sugestao + '?', 'Did you mean ' + sugestao + '?');
+        }
       }
       /* Telefone: 9 dígitos portugueses (começados por 2, 3 ou 9) ou número internacional com indicativo */
       var tel = $('input[type="tel"]', f);
@@ -420,13 +456,23 @@
         ok = false; tel.setAttribute('aria-invalid', 'true');
         motivo = motivo || T('Indique um telefone válido: 9 dígitos (ex.: 912 345 678) ou com indicativo (ex.: +44 20 1234 5678).', 'Please enter a valid phone number: 9 digits (e.g. 912 345 678) or with country code (e.g. +44 20 1234 5678).');
       }
-      if (erro) { erro.textContent = motivo || erro.getAttribute('data-txt'); erro.hidden = ok; }
+      if (erro) {
+        erro.textContent = motivo || erro.getAttribute('data-txt'); erro.hidden = ok;
+        if (sugestao && motivo.indexOf(sugestao) !== -1) {
+          var b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'sugestao-email';
+          b1.textContent = T('Sim, corrigir', 'Yes, fix it');
+          b1.addEventListener('click', function () { em.value = sugestao; em.setAttribute('aria-invalid', 'false'); erro.hidden = true; em.focus(); });
+          var nota = document.createElement('span'); nota.className = 'sugestao-nota';
+          nota.textContent = T(' Se o seu email está correto, carregue de novo em enviar.', ' If your email is correct, press send again.');
+          erro.appendChild(document.createTextNode(' ')); erro.appendChild(b1); erro.appendChild(nota);
+        }
+      }
       if (!ok) { var inv = $('[aria-invalid="true"]', f); if (inv) inv.focus(); return; }
       var conf = document.getElementById(f.getAttribute('data-confirmacao'));
       var fim = function (txt) { f.hidden = true; if (conf) { conf.hidden = false; if (txt) $('span', conf).textContent = txt; conf.focus(); } };
       var preview = /claude\.(ai|com)$|claudeusercontent/.test(location.hostname) || location.protocol === 'file:';
       if (preview) { fim(T('Pré-visualização: no site publicado, este pedido chega por email à Control Home.', 'Preview: on the live site, this request is emailed to Control Home.')); return; }
-      var btn = $('button[type="submit"]', f); if (btn) { btn.disabled = true; btn.textContent = T('A enviar…', 'Sending…'); }
+      var btn = $('button[type="submit"]', f); if (btn) { if (!btn.getAttribute('data-txt')) btn.setAttribute('data-txt', btn.textContent); btn.disabled = true; btn.textContent = T('A enviar…', 'Sending…'); }
       var envio;
       if (LEADS_URL) {
         var fd = new FormData(f), dados = { formulario: f.getAttribute('name'), origem: ORIGEM, pagina: document.title.replace(/ · Control Home$/, '') + ' (' + location.pathname + (location.hash || '') + ')' };
@@ -437,15 +483,25 @@
         /* text/plain evita o pedido de autorização prévia (CORS) do Google Apps Script */
         envio = fetch(LEADS_URL, { method: 'POST', body: JSON.stringify(dados) })
           .then(function (r) { return r.json(); })
-          .then(function (j) { if (!j.ok) throw new Error(j.erro || 'erro'); });
+          .then(function (j) { if (!j.ok) { var x = new Error(j.erro || 'erro'); x.codigo = j.erro; throw x; } });
       } else {
         envio = fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)).toString() })
           .then(function (r) { if (!r.ok) throw new Error(r.status); });
       }
       envio.then(function () { fim(); })
-        .catch(function () {
-          if (btn) { btn.disabled = false; btn.textContent = T('Tentar novamente', 'Try again'); }
-          if (erro) { erro.hidden = false; erro.textContent = T('Não foi possível enviar. Verifique a ligação e tente novamente, ou contacte-nos por telefone.', 'We could not send your message. Check your connection and try again, or call us.'); }
+        .catch(function (x) {
+          if (btn) { btn.disabled = false; btn.textContent = btn.getAttribute('data-txt') || T('Tentar novamente', 'Try again'); }
+          if (!erro) return;
+          erro.hidden = false;
+          if (x && (x.codigo === 'email' || x.codigo === 'email-descartavel')) {
+            /* Verificação no servidor: o domínio do email não existe ou não recebe emails */
+            if (em) { em.setAttribute('aria-invalid', 'true'); em.focus(); }
+            erro.textContent = x.codigo === 'email'
+              ? T('Este email não parece existir: o domínio (a parte depois do @) não recebe emails. Confirme se está bem escrito.', 'This email does not seem to exist: the domain (the part after the @) does not receive email. Please check it.')
+              : T('Não aceitamos emails temporários ou de exemplo. Indique o seu email habitual.', 'Temporary or example email addresses are not accepted. Please use your usual email.');
+          } else {
+            erro.textContent = T('Não foi possível enviar. Verifique a ligação e tente novamente, ou contacte-nos por telefone.', 'We could not send your message. Check your connection and try again, or call us.');
+          }
         });
     });
   });

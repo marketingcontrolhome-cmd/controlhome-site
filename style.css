@@ -595,3 +595,5 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 .rodape-baixo button.link-cookies{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .rodape-baixo button.link-cookies:hover{color:var(--azul-suave)}
 @media (max-width:600px){.ck{left:16px;right:16px;bottom:16px;width:auto;padding:18px}.ck-b{flex:1 1 40%}.ck-pri{flex-basis:100%}}
+.erro .sugestao-email{font:inherit;font-weight:600;color:var(--acento);background:none;border:0;padding:0 2px;text-decoration:underline;cursor:pointer}
+.erro .sugestao-nota{color:var(--texto-2,inherit);opacity:.85}
